@@ -286,9 +286,10 @@ function estCard(){
   return h+'</div>';
 }
 function estEnviar(k,txt){
-  var sx=sigTrabajo();
-  if(!sx){estMsg='Todavía no tienes un trabajo asignado; cuando lo tengas podrás avisar.';render();return}
-  var f=sx.f,old=String(f.nota||'').replace(/^\s*\[(OK|ALERTA)\][^|]*\|?\s*/i,'');
+  var sx=sigTrabajo(),f=sx?sx.f:null;
+  if(!f){var T=(DATA.filas||[]).slice().sort(function(x,y){return (x.fecha+x.ini)<(y.fecha+y.ini)?-1:1});f=T[T.length-1]}
+  if(!f){estMsg='Todavía no tienes ningún trabajo registrado; cuando lo tengas podrás avisar.';render();return}
+  var old=String(f.nota||'').replace(/^\s*\[(OK|ALERTA)\][^|]*\|?\s*/i,'');
   var nota=('['+k+'] '+(k==='OK'?'Todo bien':txt)+(old?' | '+old:'')).slice(0,300);f.nota=nota;
   google.script.run.withSuccessHandler(function(){estOpen=false;estMsg=k==='OK'?'Listo, avisaste que todo está bien ✔':'Listo, Ángel y Lázaro ya vieron tu inquietud ⚠';render()}).withFailureHandler(function(){estMsg='No se pudo enviar. Revisa tu conexión e intenta otra vez.';render()}).guardarNota(TOKEN,f.clave,nota);
 }
