@@ -275,6 +275,28 @@ function botPreguntar(q){
   botMsgs.push({r:'bot',t:r});render();
   var c=document.getElementById('chat');if(c)c.scrollTop=c.scrollHeight;
 }
+
+/* ¿Todo bien? / Tengo una inquietud: se guarda como nota con marca [OK] o [ALERTA] y ADGE la lee */
+var estOpen=false,estMsg='';
+function estCard(){
+  var h='<div class="empty" style="text-align:left;margin:12px 0"><b>¿Cómo vas hoy?</b><div style="margin-top:4px;color:var(--muted)">Cuéntale a Ángel y Lázaro si todo está bien o si tienes alguna inquietud (materiales, seguridad, salud o un problema).</div>';
+  if(estMsg)h+='<div class="msg" role="status">'+esc(estMsg)+'</div>';
+  if(estOpen){h+='<textarea id="estTx" maxlength="200" placeholder="Cuéntanos qué pasa (ej.: me falta casco, me siento mal, problema con el cliente)" style="width:100%;margin:10px 0 6px;min-height:80px;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit"></textarea><button class="btn" type="button" data-est="ALERTA" style="background:#fdecc8;border-color:#e0a030">⚠ Enviar inquietud</button><button class="btn" type="button" data-estno="1" style="margin-top:8px">Cancelar</button>'}
+  else{h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button class="btn" type="button" data-est="OK" style="background:#e3f4e8;border-color:#1f9d55;color:#14602f">✔ Todo bien</button><button class="btn" type="button" data-estop="1" style="background:#fdecc8;border-color:#e0a030">⚠ Tengo una inquietud</button></div>'}
+  return h+'</div>';
+}
+function estEnviar(k,txt){
+  var sx=sigTrabajo();
+  if(!sx){estMsg='Todavía no tienes un trabajo asignado; cuando lo tengas podrás avisar.';render();return}
+  var f=sx.f,old=String(f.nota||'').replace(/^\s*\[(OK|ALERTA)\][^|]*\|?\s*/i,'');
+  var nota=('['+k+'] '+(k==='OK'?'Todo bien':txt)+(old?' | '+old:'')).slice(0,300);f.nota=nota;
+  google.script.run.withSuccessHandler(function(){estOpen=false;estMsg=k==='OK'?'Listo, avisaste que todo está bien ✔':'Listo, Ángel y Lázaro ya vieron tu inquietud ⚠';render()}).withFailureHandler(function(){estMsg='No se pudo enviar. Revisa tu conexión e intenta otra vez.';render()}).guardarNota(TOKEN,f.clave,nota);
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('[data-est]');if(t){var k=t.dataset.est,x=document.getElementById('estTx');if(k==='ALERTA'&&(!x||!x.value.trim())){estMsg='Escribe qué pasa antes de enviar.';render();return}estEnviar(k,x?x.value.trim():'');return}
+  if(e.target.closest&&e.target.closest('[data-estop]')){estOpen=true;estMsg='';render();return}
+  if(e.target.closest&&e.target.closest('[data-estno]')){estOpen=false;estMsg='';render();return}
+});
 function botEnviar(){
   var sx=sigTrabajo(),q=botPend;botPend='';
   if(!sx||!window.google||!google.script){botMsgs.push({r:'bot',t:'No pude enviarla ahora. Escríbela en «Nota o problema» de tu trabajo cuando tengas uno asignado.'});render();return}
@@ -300,7 +322,7 @@ function render(){
   h+='<div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="hoy" aria-selected="'+(tab==='hoy')+'" type="button">Hoy</button><button class="tab" role="tab" data-tab="semana" aria-selected="'+(tab==='semana')+'" type="button">Semana</button><button class="tab" role="tab" data-tab="asistente" aria-selected="'+(tab==='asistente')+'" type="button">Asistente</button><button class="tab" role="tab" data-tab="reporte" aria-selected="'+(tab==='reporte')+'" type="button">Reporte</button><button class="tab" role="tab" data-tab="avisos" aria-selected="'+(tab==='avisos')+'" type="button">Avisos'+(NA?'<span class="dot">'+NA+'</span>':'')+'</button></div>';
   if(aviso)h+='<div class="msg bad" role="alert">'+esc(aviso)+'</div>';
   if(tab==='hoy'){
-    h+=rutaCard(L,'Mi ruta de hoy')+ganCard()+progCard();
+    h+=rutaCard(L,'Mi ruta de hoy')+ganCard()+progCard()+estCard();
     if(L.length){L.forEach(function(f){h+=job(f,true,nx===f,DATA.filas.indexOf(f))});if(!nx)h+='<div class="empty"><b>¡Jornada completada!</b>Buen trabajo, '+esc(DATA.trabajador.split(' ')[0])+'.</div>'}
     else{var prox=Object.keys(g).filter(function(k){return k>hoy}).sort()[0];h+='<div class="empty"><b>Hoy no tienes trabajos</b>'+(prox?'Tu próximo día de trabajo es el '+esc((g[prox][0].dia||''))+' '+fechaCorta(prox)+'. Míralo en «Mi semana».':'Cuando te asignen uno aparecerá aquí.')+'</div>'}
   }else if(tab==='asistente'){
