@@ -179,7 +179,7 @@ function job(f,esHoy,isNow,i){
   if(esHoy){
     h+=done?'<button class="btn" data-m="'+i+':pendiente" type="button"'+(busy?' disabled':'')+'>Reabrir trabajo</button>':'<button class="btn pri" data-m="'+i+':'+(f.estado==='pendiente'?'en curso':'completada')+'" type="button"'+(busy?' disabled':'')+'>'+(f.estado==='pendiente'?'Iniciar trabajo':'Marcar como completado')+'</button>';
     h+='<div><span class="lab">Fotos de evidencia (hasta '+MAXF+' del antes y '+MAXF+' del después)</span><div class="ph">'+['antes','despues'].map(function(k){var n=(f[k]||[]).length,sub=subiendo[f.clave+k]||0,pw=(prev[f.clave]||{})[k]||[],lleno=n>=MAXF,tit=k==='antes'?'del antes':'del después';return '<div class="col"><label class="'+(n?'ok':'')+(lleno?' full':'')+'">'+(sub?'Subiendo '+sub+'…':(lleno?'✓ '+n+'/'+MAXF+' fotos '+tit:(n?'＋ Agregar más ('+n+'/'+MAXF+')':'📷 Fotos '+tit+' (0/'+MAXF+')')))+(lleno?'':'<input type="file" accept="image/*" multiple data-ph="'+i+':'+k+'" hidden>')+'</label>'+(pw.length?'<div class="th">'+pw.slice(-4).map(function(u){return '<img src="'+u+'" alt="Foto '+tit+'">'}).join('')+'</div>':'')+'</div>'}).join('')+'</div></div>';
-    h+='<div><label class="lab" for="n'+i+'">Nota o problema (opcional)</label><textarea id="n'+i+'" data-n="'+i+'" maxlength="300" placeholder="Ej.: faltó abono, hay que volver...">'+esc(f.nota||'')+'</textarea></div>';
+    h+='<div><label class="lab" for="n'+i+'">Nota o problema (opcional)</label><textarea id="n'+i+'" data-n="'+i+'" maxlength="285" placeholder="Ej.: faltó abono, hay que volver...">'+esc(llStrip(f.nota))+'</textarea></div>';
   }
   return h+'</article>';
 }
@@ -276,6 +276,21 @@ function botPreguntar(q){
   var c=document.getElementById('chat');if(c)c.scrollTop=c.scrollHeight;
 }
 
+/* Llegué: la hora se guarda al final de la nota como {L 08:35} y ADGE la lee */
+function llGet(n){var m=String(n||'').match(/\{L (\d\d:\d\d)\}\s*$/);return m?m[1]:''}
+function llStrip(n){return String(n||'').replace(/\s*\{L \d\d:\d\d\}\s*$/,'')}
+function llNota(f,body,hora){var h=hora||llGet(f.nota);return String(body||'').slice(0,h?285:300)+(h?' {L '+h+'}':'')}
+var llMsg='';
+function llegCard(){
+  var sx=sigTrabajo();if(!sx||!sx.hoy)return '';var f=sx.f,h=llGet(f.nota);
+  return '<div class="empty" style="text-align:left;margin:12px 0"><b>'+(h?'Ya avisaste tu llegada ✔':'¿Ya llegaste al trabajo?')+'</b><div style="margin-top:4px;color:var(--muted)">'+esc(f.cliente||'')+(f.ini?' · '+esc(f.ini):'')+(h?' · llegaste a las <b>'+h+'</b>':'')+'</div>'+(llMsg?'<div class="msg" role="status">'+esc(llMsg)+'</div>':'')+(h?'':'<button class="btn" type="button" data-lleg="1" style="margin-top:10px;width:100%;background:#e3f4e8;border-color:#1f9d55;color:#14602f">📍 Llegué</button>')+'</div>';
+}
+function llegar(){
+  var sx=sigTrabajo();if(!sx||!sx.hoy)return;var f=sx.f,d=new Date(),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+  var nota=llNota(f,llStrip(f.nota),h);var prev=f.nota;f.nota=nota;
+  google.script.run.withSuccessHandler(function(){llMsg='Listo, Ángel y Lázaro saben que llegaste a las '+h+' ✔';render()}).withFailureHandler(function(){f.nota=prev;llMsg='No se pudo enviar. Revisa tu conexión e intenta otra vez.';render()}).guardarNota(TOKEN,f.clave,nota);
+}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-lleg]')){llegar()}});
 /* ¿Todo bien? / Tengo una inquietud: se guarda como nota con marca [OK] o [ALERTA] y ADGE la lee */
 var estOpen=false,estMsg='';
 function estCard(){
@@ -289,8 +304,8 @@ function estEnviar(k,txt){
   var sx=sigTrabajo(),f=sx?sx.f:null;
   if(!f){var T=(DATA.filas||[]).slice().sort(function(x,y){return (x.fecha+x.ini)<(y.fecha+y.ini)?-1:1});f=T[T.length-1]}
   if(!f){estMsg='Todavía no tienes ningún trabajo registrado; cuando lo tengas podrás avisar.';render();return}
-  var old=String(f.nota||'').replace(/^\s*\[(OK|ALERTA)\][^|]*\|?\s*/i,'');
-  var nota=('['+k+'] '+(k==='OK'?'Todo bien':txt)+(old?' | '+old:'')).slice(0,300);f.nota=nota;
+  var old=llStrip(f.nota).replace(/^\s*\[(OK|ALERTA)\][^|]*\|?\s*/i,'');
+  var nota=llNota(f,'['+k+'] '+(k==='OK'?'Todo bien':txt)+(old?' | '+old:''));f.nota=nota;
   google.script.run.withSuccessHandler(function(){estOpen=false;estMsg=k==='OK'?'Listo, avisaste que todo está bien ✔':'Listo, Ángel y Lázaro ya vieron tu inquietud ⚠';render()}).withFailureHandler(function(){estMsg='No se pudo enviar. Revisa tu conexión e intenta otra vez.';render()}).guardarNota(TOKEN,f.clave,nota);
 }
 document.addEventListener('click',function(e){
@@ -301,7 +316,7 @@ document.addEventListener('click',function(e){
 function botEnviar(){
   var sx=sigTrabajo(),q=botPend;botPend='';
   if(!sx||!window.google||!google.script){botMsgs.push({r:'bot',t:'No pude enviarla ahora. Escríbela en «Nota o problema» de tu trabajo cuando tengas uno asignado.'});render();return}
-  var f=sx.f,txt=((f.nota?f.nota+' | ':'')+'❓ Pregunta: '+q).slice(0,300);f.nota=txt;
+  var f=sx.f,txt=llNota(f,(llStrip(f.nota)?llStrip(f.nota)+' | ':'')+'❓ Pregunta: '+q);f.nota=txt;
   google.script.run.withSuccessHandler(function(){botMsgs.push({r:'bot',t:'Listo, le envié tu pregunta a Ángel y Lázaro (quedó como nota en '+f.servicio+'). Te responderán pronto.'});render()}).withFailureHandler(function(){botMsgs.push({r:'bot',t:'No se pudo enviar. Revisa tu conexión e intenta otra vez.'});render()}).guardarNota(TOKEN,f.clave,txt);
 }
 document.addEventListener('submit',function(e){if(e.target&&e.target.id==='botForm'){e.preventDefault();botPreguntar(document.getElementById('botIn').value)}});
@@ -323,7 +338,7 @@ function render(){
   h+='<div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="hoy" aria-selected="'+(tab==='hoy')+'" type="button">Hoy</button><button class="tab" role="tab" data-tab="semana" aria-selected="'+(tab==='semana')+'" type="button">Semana</button><button class="tab" role="tab" data-tab="asistente" aria-selected="'+(tab==='asistente')+'" type="button">Asistente</button><button class="tab" role="tab" data-tab="reporte" aria-selected="'+(tab==='reporte')+'" type="button">Reporte</button><button class="tab" role="tab" data-tab="avisos" aria-selected="'+(tab==='avisos')+'" type="button">Avisos'+(NA?'<span class="dot">'+NA+'</span>':'')+'</button></div>';
   if(aviso)h+='<div class="msg bad" role="alert">'+esc(aviso)+'</div>';
   if(tab==='hoy'){
-    h+=rutaCard(L,'Mi ruta de hoy')+ganCard()+progCard()+estCard();
+    h+=rutaCard(L,'Mi ruta de hoy')+ganCard()+progCard()+llegCard()+estCard();
     if(L.length){L.forEach(function(f){h+=job(f,true,nx===f,DATA.filas.indexOf(f))});if(!nx)h+='<div class="empty"><b>¡Jornada completada!</b>Buen trabajo, '+esc(DATA.trabajador.split(' ')[0])+'.</div>'}
     else{var prox=Object.keys(g).filter(function(k){return k>hoy}).sort()[0];h+='<div class="empty"><b>Hoy no tienes trabajos</b>'+(prox?'Tu próximo día de trabajo es el '+esc((g[prox][0].dia||''))+' '+fechaCorta(prox)+'. Míralo en «Mi semana».':'Cuando te asignen uno aparecerá aquí.')+'</div>'}
   }else if(tab==='asistente'){
@@ -368,8 +383,8 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('change',function(e){
   var n=e.target.closest('[data-n]');
-  if(n){var f=DATA.filas[+n.dataset.n];if(!f)return;f.nota=n.value;if(!window.google||!google.script){toast('No se pudo guardar la nota',true);return}
-    runner(function(){toast('Nota guardada')},function(){toast('No se pudo guardar la nota',true)}).guardarNota(TOKEN,f.clave,n.value);return}
+  if(n){var f=DATA.filas[+n.dataset.n];if(!f)return;f.nota=llNota(f,n.value);if(!window.google||!google.script){toast('No se pudo guardar la nota',true);return}
+    runner(function(){toast('Nota guardada')},function(){toast('No se pudo guardar la nota',true)}).guardarNota(TOKEN,f.clave,f.nota);return}
   var ph=e.target.closest('[data-ph]');
   if(ph&&ph.files&&ph.files.length){
     var q=ph.dataset.ph.split(':'),f2=DATA.filas[+q[0]],tipo=q[1],key=f2.clave+tipo;
