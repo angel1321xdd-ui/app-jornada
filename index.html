@@ -46,6 +46,7 @@ h1,h2,h3,p{margin:0}
 .btn{display:block;width:100%;min-height:54px;border:1px solid var(--line);background:var(--card);border-radius:14px;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer;color:var(--fg)}
 .btn.pri{background:linear-gradient(90deg,#1f7a3d,#35994f);border-color:transparent;color:#fff}
 .btn[disabled]{opacity:.6;cursor:wait}
+.wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:4px 0 14px}.wsd{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;cursor:pointer;min-height:70px}.wsd small{font-size:.72rem;color:var(--muted);font-weight:700}.wsd b{font-size:1.15rem}.wsd.hoy{border-color:#2f6fd6;box-shadow:0 0 0 2px #2f6fd633}.wsd.sel{background:#1f7a3d;border-color:#1f7a3d;color:#fff}.wsd.sel small{color:#e6f6ec}.wsd i{display:flex;gap:3px;min-height:8px;font-style:normal;font-size:.7rem;color:var(--muted)}.wsd i s{width:8px;height:8px;border-radius:50%;display:block;text-decoration:none}.tld{border:1px solid var(--line);background:var(--card);border-radius:14px;margin-bottom:10px;overflow:hidden}.tld.hoy{border-color:#2f6fd6}.tlh{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:rgba(127,127,127,.1);width:100%;border:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer}.tlh span{font-size:.8rem;color:var(--muted);font-weight:700}.tlj{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);border-left:6px solid #2f6fd6;width:100%;background:transparent;color:var(--fg);font:inherit;text-align:left;cursor:pointer}.tlj .tt{font-weight:800;font-size:.9rem;line-height:1.25}.tlj .tt small{display:block;color:var(--muted);font-weight:600}.tlj small{display:block;color:var(--muted)}.tlj.free{display:block;border-left-color:var(--line);color:var(--muted);cursor:default}.stp{border-radius:99px;padding:4px 10px;font-size:.78rem;font-weight:800;white-space:nowrap}
 .day{display:flex;flex-direction:column;gap:10px}
 .day h2{font-size:1rem;font-weight:800;color:var(--hd1)}
 @media (prefers-color-scheme:dark){.day h2{color:var(--fg)}}
@@ -219,6 +220,27 @@ function planSemana(g){
   var tot=0,rows=ks.map(function(k){var L=g[k],lg=legs(L);tot+=lg.tot;return '<div class="row"><div><b>'+esc(L[0].dia||'')+' '+fechaCorta(k)+(k===hoyISO()?' · hoy':'')+'</b><small>'+L.map(function(f){return f.ini+' '+esc(f.distrito)}).join(' → ')+'</small></div><span class="badge">'+L.length+' trabajo'+(L.length===1?'':'s')+(L.length>1?' · '+kmTxt(lg.tot):'')+'</span></div>'}).join('');
   return '<section class="prog" aria-label="Plan de la semana"><h2>Mi plan de la semana</h2><div class="sum">'+rows+'</div><small>Toca «Ver ruta del día» en cada día para ver el mapa y el orden de las paradas.</small></section>';
 }
+var semSel='';
+var NDIA=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],NCOR=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+function semDias(g){var d=new Date(),dow=(d.getDay()+6)%7,off=d.getDay()===0?1:-dow,w=[];for(var i=0;i<7;i++){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+off+i);w.push(x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2))}
+  var ex=Object.keys(g).filter(function(k){return w.indexOf(k)<0}).sort();return {w:w,all:w.concat(ex).sort()}}
+function stInfo(f){return f.estado==='completada'?['#e3f4e8','#14602f','Listo','#1f9d55']:(f.estado==='en curso'?['#fdecc8','#6b3d00','En curso','#e07b2a']:['#e3edfb','#1d4fa3','Pendiente','#2f6fd6'])}
+function semanaView(g,hoy){
+  var D=semDias(g);if(!semSel||D.all.indexOf(semSel)<0)semSel=D.all.indexOf(hoy)>=0?hoy:D.all[0];
+  var nd=function(k){return new Date(k+'T00:00:00').getDay()},T=0,C=0;Object.keys(g).forEach(function(k){g[k].forEach(function(f){T++;if(f.estado==='completada')C++})});
+  var h='<section class="prog" aria-label="Cronograma de la semana"><h2>Mi cronograma de la semana</h2><div class="big"><b>'+T+' trabajo'+(T===1?'':'s')+'</b><small>'+C+' listo'+(C===1?'':'s')+' · '+(T-C)+' por hacer</small></div>';
+  h+='<div class="wkstrip">'+D.w.map(function(k){var L=g[k]||[];return '<button type="button" class="wsd'+(k===hoy?' hoy':'')+(k===semSel?' sel':'')+'" data-sday="'+k+'" aria-label="'+NDIA[nd(k)]+' '+fechaCorta(k)+', '+L.length+' trabajos"><small>'+NCOR[nd(k)]+'</small><b>'+k.slice(8)+'</b><i>'+(L.length?L.slice(0,4).map(function(f){return '<s style="background:'+(k===semSel?'#fff':stInfo(f)[3])+'"></s>'}).join(''):'–')+'</i></button>'}).join('')+'</div>';
+  h+='<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin:-4px 0 12px"><span>🟦 Pendiente</span><span>🟧 En curso</span><span>🟩 Listo</span></div>';
+  D.all.forEach(function(k){var L=g[k]||[];h+='<div class="tld'+(k===hoy?' hoy':'')+'"><button type="button" class="tlh" data-sday="'+k+'"><b>'+NDIA[nd(k)]+' '+fechaCorta(k)+(k===hoy?' · HOY':'')+'</b><span>'+(L.length?L.length+' trabajo'+(L.length===1?'':'s'):'Libre')+'</span></button>'+
+    (L.length?L.map(function(f){var si=stInfo(f);return '<button type="button" class="tlj" data-sday="'+k+'" style="border-left-color:'+si[3]+'"><div class="tt">'+esc(f.ini)+'<small>'+esc(f.fin||'')+'</small></div><div><b>'+esc(f.cliente)+'</b><small>'+esc(f.servicio)+' · '+esc(f.distrito)+'</small>'+(f.comp?'<small>👥 con '+esc(f.comp)+'</small>':'')+'</div><span class="stp" style="background:'+si[0]+';color:'+si[1]+'">'+si[2]+'</span></button>'}).join(''):'<div class="tlj free">Sin trabajos este día · descanso</div>')+'</div>'});
+  h+='</section><div id="semdet"></div>';
+  var L=g[semSel]||[];
+  h+='<section class="day"><h2>Detalle · '+NDIA[nd(semSel)]+' '+fechaCorta(semSel)+(semSel===hoy?' · hoy':'')+'</h2>';
+  if(L.length)h+='<button class="btn" type="button" data-ruta="'+semSel+'">'+(rutaAbierta[semSel]?'Ocultar ruta del día':'🗺️ Ver ruta del día')+'</button>'+(rutaAbierta[semSel]?rutaCard(L,'Ruta del '+NDIA[nd(semSel)]+' '+fechaCorta(semSel)):'')+L.map(function(f){return job(f,semSel===hoy,false,DATA.filas.indexOf(f))}).join('');
+  else h+='<div class="empty"><b>Día libre</b>No tienes trabajos este día.</div>';
+  return h+'</section>';
+}
+document.addEventListener('click',function(e){var sd=e.target.closest&&e.target.closest('[data-sday]');if(!sd)return;semSel=sd.dataset.sday;render();var el=document.getElementById('semdet');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 var rutaAbierta={};
 /* ---- Asistente ---- */
 var botMsgs=[{r:'bot',t:'¡Hola! Soy el asistente de Martínez Bazán. Pregúntame por tu siguiente trabajo, la hora, el lugar, las herramientas, tu pago o cómo subir fotos. También sé de poda, riego y seguridad.'}],botPend='';
@@ -350,7 +372,7 @@ function render(){
   }else{
     var fechas=Object.keys(g).sort();
     if(!fechas.length)h+='<div class="empty"><b>Sin trabajos esta semana</b></div>';
-    h+=planSemana(g);fechas.forEach(function(k){h+='<section class="day"><h2>'+esc(g[k][0].dia)+' '+fechaCorta(k)+(k===hoy?' · hoy':'')+'</h2><button class="btn" type="button" data-ruta="'+k+'">'+(rutaAbierta[k]?'Ocultar ruta del día':'🗺️ Ver ruta del día')+'</button>'+(rutaAbierta[k]?rutaCard(g[k],'Ruta del '+esc(g[k][0].dia)+' '+fechaCorta(k)):'')+g[k].map(function(f){return job(f,k===hoy,false,DATA.filas.indexOf(f))}).join('')+'</section>'});
+    h+=semanaView(g,hoy);
   }
   h+='<div style="text-align:center"><button class="link" data-act="refrescar" type="button">Actualizar plan</button></div>';
   var _bi=document.getElementById('botIn'),_bv=_bi?_bi.value:'',_bf=_bi&&document.activeElement===_bi;
