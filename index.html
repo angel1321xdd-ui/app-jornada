@@ -135,6 +135,12 @@ function porFecha(){var g={};DATA.filas.forEach(function(f){(g[f.fecha]=g[f.fech
 function destino(f){return f.direccion?(f.direccion+', '+f.distrito+', Lima, Perú'):(f.cliente+', '+f.distrito+', Lima, Perú')}
 function mapas(f){var q=encodeURIComponent(destino(f));return '<div><span class="lab">Ubicación</span><div class="mapb"><a class="go" href="https://www.google.com/maps/dir/?api=1&destination='+q+'&travelmode=driving" target="_blank" rel="noopener">🧭 Cómo llegar</a><a href="https://www.google.com/maps/search/?api=1&query='+q+'" target="_blank" rel="noopener">📍 Ver en el mapa</a></div></div>'}
 function stats(){var T=DATA.filas.length,C=DATA.filas.filter(function(f){return f.estado==='completada'}).length,A=DATA.filas.filter(function(f){return f.revision==='aprobado'}).length;return {T:T,C:C,A:A,pc:T?Math.round(C/T*100):0,pa:T?Math.round(A/T*100):0}}
+var PAGOS=[];
+function fixData(d){PAGOS=[];try{var seen={};(d&&d.filas||[]).forEach(function(f){var m=String(f.aviso||'').match(/\{P:([^}]*)\}/);if(m){m[1].split(',').forEach(function(x){var q=x.split('=');if(q.length===2&&!seen[x]){seen[x]=1;PAGOS.push({f:q[0],m:+q[1]||0})}})}f.aviso=String(f.aviso||'').replace(/\s*\{P:[^}]*\}/,'').trim()});PAGOS.sort(function(x,y){return x.f<y.f?1:-1})}catch(e){}return d}
+function payCard(){
+  if(!PAGOS.length)return '';var tot=PAGOS.reduce(function(s,p){return s+p.m},0),u=PAGOS[0];
+  return '<section class="prog" aria-label="Mis pagos recibidos" style="border-left:6px solid #1f9d55"><h2>💰 Mis pagos recibidos</h2><div class="big"><b>'+sol(u.m)+'</b><small>último pago · '+fechaCorta(u.f)+'</small></div><div class="sum">'+PAGOS.slice(0,5).map(function(p){return '<div class="row"><div><b>'+sol(p.m)+'</b><small>Te lo enviaron el '+fechaCorta(p.f)+'</small></div><span class="badge">Pagado ✔</span></div>'}).join('')+'</div><small>Total recibido en estos pagos: <b>'+sol(tot)+'</b></small></section>';
+}
 function sol(n){return 'S/'+String.fromCharCode(160)+Math.round(n).toLocaleString('en-US')}
 function gan(){var T=0,C=0,Rv=0,H=0,HR=0,hoy=hoyISO();DATA.filas.forEach(function(f){var p=+f.pago||0;T+=p;if(f.revision==='aprobado')C+=p;else if(f.estado==='completada')Rv+=p;if(f.fecha===hoy){if(f.revision==='aprobado')H+=p;else if(f.estado==='completada')HR+=p}});return {T:T,C:C,R:Rv,H:H,HR:HR}}
 function ganCard(){
@@ -154,6 +160,7 @@ function progCard(){
 }
 function avisos(){
   var out=[],g=porFecha(),hoy=hoyISO(),L=g[hoy]||[],st=stats();
+  if(PAGOS.length){var up=PAGOS[0],dd=(new Date(hoyISO()+'T00:00:00')-new Date(up.f+'T00:00:00'))/864e5;if(dd<=3)out.push({t:'ok',i:'💰',b:'¡Te enviaron tu pago!',s:sol(up.m)+' · '+fechaCorta(up.f)})}
   DATA.filas.forEach(function(f){
     if(f.revision==='aprobado')out.push({t:'ok',i:'✅',b:'Visto bueno: '+f.servicio,s:f.cliente+' · '+fechaCorta(f.fecha)+'. ¡Este trabajo suma a tu incentivo!'});
     if(f.aviso)out.push({t:'ok',i:'💬',b:'Mensaje de Ángel y Lázaro',s:f.aviso+' · '+f.servicio+', '+fechaCorta(f.fecha)});
@@ -360,7 +367,7 @@ function render(){
   h+='<div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="hoy" aria-selected="'+(tab==='hoy')+'" type="button">Hoy</button><button class="tab" role="tab" data-tab="semana" aria-selected="'+(tab==='semana')+'" type="button">Semana</button><button class="tab" role="tab" data-tab="asistente" aria-selected="'+(tab==='asistente')+'" type="button">Asistente</button><button class="tab" role="tab" data-tab="reporte" aria-selected="'+(tab==='reporte')+'" type="button">Reporte</button><button class="tab" role="tab" data-tab="avisos" aria-selected="'+(tab==='avisos')+'" type="button">Avisos'+(NA?'<span class="dot">'+NA+'</span>':'')+'</button></div>';
   if(aviso)h+='<div class="msg bad" role="alert">'+esc(aviso)+'</div>';
   if(tab==='hoy'){
-    h+=rutaCard(L,'Mi ruta de hoy')+ganCard()+progCard()+llegCard()+estCard();
+    h+=rutaCard(L,'Mi ruta de hoy')+ganCard()+payCard()+progCard()+llegCard()+estCard();
     if(L.length){L.forEach(function(f){h+=job(f,true,nx===f,DATA.filas.indexOf(f))});if(!nx)h+='<div class="empty"><b>¡Jornada completada!</b>Buen trabajo, '+esc(DATA.trabajador.split(' ')[0])+'.</div>'}
     else{var prox=Object.keys(g).filter(function(k){return k>hoy}).sort()[0];h+='<div class="empty"><b>Hoy no tienes trabajos</b>'+(prox?'Tu próximo día de trabajo es el '+esc((g[prox][0].dia||''))+' '+fechaCorta(prox)+'. Míralo en «Mi semana».':'Cuando te asignen uno aparecerá aquí.')+'</div>'}
   }else if(tab==='asistente'){
@@ -382,7 +389,7 @@ function render(){
 }
 function refrescar(){
   if(!window.google||!google.script)return;
-  google.script.run.withSuccessHandler(function(d){DATA=d;aviso='';render()}).withFailureHandler(function(){aviso='No se pudo actualizar. Revisa tu conexión.';render()}).datos(TOKEN);
+  google.script.run.withSuccessHandler(function(d){DATA=fixData(d);aviso='';render()}).withFailureHandler(function(){aviso='No se pudo actualizar. Revisa tu conexión.';render()}).datos(TOKEN);
 }
 function toast(t,bad){var el=document.getElementById('toast');el.textContent=t;el.className='show'+(bad?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(function(){el.className=''},2600)}
 function runner(ok,fail){return google.script.run.withSuccessHandler(ok).withFailureHandler(fail)}
@@ -427,7 +434,7 @@ document.addEventListener('change',function(e){
   }
 });
 render();
-if(!TOKEN||GAS_URL.indexOf('__')===0){DATA={ok:false,filas:[]};render()}else{google.script.run.withSuccessHandler(function(d){DATA=d;render()}).withFailureHandler(function(){DATA={ok:false,filas:[]};aviso='';render()}).datos(TOKEN)}
+if(!TOKEN||GAS_URL.indexOf('__')===0){DATA={ok:false,filas:[]};render()}else{google.script.run.withSuccessHandler(function(d){DATA=fixData(d);render()}).withFailureHandler(function(){DATA={ok:false,filas:[]};aviso='';render()}).datos(TOKEN)}
 /* Se actualiza sola: al volver a la pantalla y cada minuto */
 setInterval(function(){var a=document.activeElement;if(!document.hidden&&!busy&&!Object.keys(subiendo).some(function(k){return subiendo[k]>0})&&!(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT')))refrescar()},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!busy)refrescar()});
