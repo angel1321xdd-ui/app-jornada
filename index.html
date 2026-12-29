@@ -108,7 +108,7 @@ window.google = { script: { run: (function () {
   }
   function builder(ok, fail) {
     var b = { withSuccessHandler: function (f) { return builder(f, fail); }, withFailureHandler: function (f) { return builder(ok, f); } };
-    ['datos', 'marcarEstado', 'guardarNota', 'subirFoto'].forEach(function (n) {
+    ['datos', 'marcarEstado', 'guardarNota', 'subirFoto', 'asistente'].forEach(function (n) {
       b[n] = function () { llamar(n, [].slice.call(arguments), ok, fail); };
     });
     return b;
@@ -251,7 +251,7 @@ function semanaView(g,hoy){
 document.addEventListener('click',function(e){var sd=e.target.closest&&e.target.closest('[data-sday]');if(!sd)return;semSel=sd.dataset.sday;render();var el=document.getElementById('semdet');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 var rutaAbierta={};
 /* ---- Asistente ---- */
-var botMsgs=[{r:'bot',t:'¡Hola! Soy el asistente de Martínez Bazán.\n\nPregúntame cosas básicas, por ejemplo:\n\n• Tu siguiente trabajo y la hora\n• El lugar y cómo llegar\n• Las herramientas que llevas\n• Tu pago\n• Cómo subir las fotos'}],botPend='';
+var botMsgs=[{r:'bot',t:'¡Hola! Soy el asistente de Martínez Bazán.\n\nPregúntame cosas básicas, por ejemplo:\n\n• Tu siguiente trabajo y la hora\n• El lugar y cómo llegar\n• Las herramientas que llevas\n• Tu pago\n• Cómo subir las fotos\n\nTambién puedo ayudarte con plantas: escribe tu duda o toca «🌿 Foto de una planta» y te digo cuál es y cómo cuidarla.'}],botPend='';
 var BOTQ=['¿Cuál es mi siguiente trabajo?','¿Qué herramientas llevo?','¿Cuánto gano?','Mi plan de la semana','¿Cómo subo las fotos?','El cliente no responde'];
 function hoyList(){return porFecha()[hoyISO()]||[]}
 function sigTrabajo(){var L=hoyList(),nx=null;L.forEach(function(f){if(!nx&&f.estado!=='completada')nx=f});if(nx)return {f:nx,hoy:true};var g=porFecha(),ks=Object.keys(g).filter(function(k){return k>hoyISO()}).sort();return ks.length?{f:g[ks[0]][0],hoy:false}:null}
@@ -437,23 +437,6 @@ function situacion(n){
   if(r&&botPlanta&&botPlanta.nombre)r='Sobre tu '+botPlanta.nombre+': '+r;
   return r;
 }
-function botIdent(file){
-  reducir(file,function(url){
-    botFoto=url;botSay('yo','🌿 Foto de la planta',url);
-    botEnviarPlanta();
-  },function(){botSay('bot','No pude leer la foto. Intenta con otra.')});
-}
-function botEnviarPlanta(){
-  var sx=sigTrabajo(),f=sx?sx.f:null;
-  if(!f){var T=(DATA.filas||[]).slice().sort(function(x,y){return (x.fecha+x.ini)<(y.fecha+y.ini)?-1:1});f=T[T.length-1]}
-  if(!f||!window.google||!google.script){botSay('bot','No pude enviarla ahora: necesito que tengas al menos un trabajo registrado. Escríbele a Ángel o Lázaro.');return}
-  botSay('bot','Enviando tu foto a Ángel y Lázaro para que te digan qué planta es…');
-  runner(function(link){
-    f.antes=(f.antes||[]).concat([link||'https://drive.google.com/']);
-    var txt=llNota(f,(llStrip(f.nota)?llStrip(f.nota)+' | ':'')+'🌿 Consulta: foto de planta para identificar y cuidados');f.nota=txt;
-    google.script.run.withSuccessHandler(function(){botStep='sit';botSay('bot','Listo, ya la recibieron (quedó en «'+f.servicio+'»). Te dirán cómo se llama y cómo cuidarla.\n\nMientras tanto, si ya sabes cómo se llama, escríbelo (ej.: «rosal», «ficus», «césped») y te doy su cuidado. O cuéntame qué le pasa:')}).withFailureHandler(function(){botSay('bot','La foto se envió, pero no pude dejar el aviso. Escribe en la nota de tu trabajo: «foto de planta para identificar».')}).guardarNota(TOKEN,f.clave,txt)
-  },function(){botSay('bot','No se pudo enviar la foto. Revisa tu conexión e intenta otra vez.')}).subirFoto(TOKEN,f.clave,'antes',botFoto);
-}
 document.addEventListener('change',function(e){var i=e.target&&e.target.id==='botId'?e.target:null;if(!i||!i.files||!i.files.length)return;var f=i.files[0];i.value='';botIdent(f)});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-botsit]');if(b){var q=SITQ[+b.dataset.botsit];botStep='';botSay('yo',q);var r=situacion(nrm(q));botSay('bot',r||'Cuéntame con más detalle qué ves en la planta.')}});
 function botHTML(){
@@ -462,6 +445,7 @@ function botHTML(){
   h+='</div>';
   if(botPend)h+='<div class="msg info">¿Quieres que le mande esta pregunta a Ángel y Lázaro? <button class="link" data-botsend="1" type="button">Sí, enviar</button><button class="link" data-botno="1" type="button">No</button></div>';
   if(botFotoPend)h+='<div class="msg info">¿Enviar tu foto a Ángel y Lázaro? <button class="link" data-botfoto="1" type="button">Sí, enviar</button><button class="link" data-botfoto="0" type="button">No</button></div>';
+  h+='<div class="chips" style="margin:6px 0"><label class="chip" style="cursor:pointer;font:inherit;background:#2e9d52;color:#fff;font-weight:800">🌿 Foto de una planta<input id="botId" type="file" accept="image/*" style="display:none"></label></div>';
   h+='<div class="chips" style="margin:6px 0">'+BOTQ.map(function(q,i){return '<button class="chip" type="button" data-botq="'+i+'" style="cursor:pointer;font:inherit">'+esc(q)+'</button>'}).join('')+'</div>';
   h+='<form id="botForm" style="display:flex;gap:8px"><input id="botIn" type="text" maxlength="200" autocomplete="off" placeholder="Escribe tu pregunta…" style="flex:1;min-width:0;min-height:48px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:14px;padding:0 14px;font:inherit"><button class="btn pri" type="submit" style="width:auto;flex:none;padding:0 16px">Enviar</button></form>';
   return '<section class="prog"><h2>Asistente</h2>'+h+'<small>Responde con tus datos de trabajo. Si no sabe, puede enviar tu pregunta a Ángel y Lázaro.</small></section>';
@@ -469,9 +453,21 @@ function botHTML(){
 function botPreguntar(q){
   q=String(q||'').trim();if(!q)return;botMsgs.push({r:'yo',t:q});botPend='';
   var r=botResp(q);
-  if(r===null)r='No estoy seguro de eso. Puedo enviarle tu pregunta a Ángel y Lázaro para que te respondan.';
+  if(r===null){botIA(q,'');return}
   botMsgs.push({r:'bot',t:r});render();
   var c=document.getElementById('chat');if(c)c.scrollTop=c.scrollHeight;
+}
+/* IA (Gemini gratis) a través de tu hoja: responde preguntas libres y reconoce plantas en fotos */
+var botIAbusy=false;
+function botIAtxt(t){return String(t||'').replace(/\*\*/g,'').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').replace(/\n{3,}/g,'\n\n').trim()}
+function botIA(q,img){
+  if(botIAbusy){botSay('bot','Espera un momento, estoy respondiendo tu pregunta anterior.');return}
+  botIAbusy=true;botSay('bot','🤔 Pensando…');var idx=botMsgs.length-1;
+  function fin(t,pend){botIAbusy=false;botMsgs[idx]={r:'bot',t:t};if(pend)botPend=pend;render();var c=document.getElementById('chat');if(c)c.scrollTop=c.scrollHeight}
+  runner(function(r){fin(botIAtxt(r&&r.t)||'No pude responder. Intenta otra vez.')},function(){fin('No pude responder ahora. Puedo enviarle tu pregunta a Ángel y Lázaro.',q||'Foto de planta')}).asistente(TOKEN,'',q,img||'');
+}
+function botIdent(file){
+  reducir(file,function(url){botSay('yo','🌿 Foto de la planta',url);botIA('',url)},function(){botSay('bot','No pude leer la foto. Intenta con otra.')});
 }
 
 /* Llegué: la hora se guarda al final de la nota como {L 08:35} y ADGE la lee */
