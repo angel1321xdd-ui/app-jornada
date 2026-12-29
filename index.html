@@ -251,8 +251,8 @@ function semanaView(g,hoy){
 document.addEventListener('click',function(e){var sd=e.target.closest&&e.target.closest('[data-sday]');if(!sd)return;semSel=sd.dataset.sday;render();var el=document.getElementById('semdet');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 var rutaAbierta={};
 /* ---- Asistente ---- */
-var botMsgs=[{r:'bot',t:'¡Hola! Soy el asistente de Martínez Bazán. Pregúntame por tu siguiente trabajo, la hora, el lugar, las herramientas, tu pago o cómo subir fotos. También sé de poda, riego y seguridad.'}],botPend='';
-var BOTQ=['¿Cuál es mi siguiente trabajo?','¿Qué herramientas llevo?','¿Cuánto gano?','Mi plan de la semana','¿Cómo subo las fotos?','El cliente no responde'];
+var botMsgs=[{r:'bot',t:'¡Hola! Soy el asistente de Martínez Bazán. Pregúntame por tu siguiente trabajo, la hora, el lugar, las herramientas, tu pago o cómo subir fotos. También sé de poda, riego, seguridad y cuidado de plantas según el clima, y puedo proponerte un diseño de plantas si me mandas una foto del lugar (toca 📷).'}],botPend='';
+var BOTQ=['¿Cuál es mi siguiente trabajo?','¿Qué herramientas llevo?','¿Cuánto gano?','Mi plan de la semana','¿Cómo subo las fotos?','El cliente no responde','🌦 Cuidado de plantas hoy','🪴 Propuesta de paisajismo'];
 function hoyList(){return porFecha()[hoyISO()]||[]}
 function sigTrabajo(){var L=hoyList(),nx=null;L.forEach(function(f){if(!nx&&f.estado!=='completada')nx=f});if(nx)return {f:nx,hoy:true};var g=porFecha(),ks=Object.keys(g).filter(function(k){return k>hoyISO()}).sort();return ks.length?{f:g[ks[0]][0],hoy:false}:null}
 function resumenJob(x){var f=x.f;return f.servicio+' en '+f.cliente+' ('+f.distrito+(f.direccion?', '+f.direccion:'')+'), '+(x.hoy?'hoy':'el '+(f.dia||'')+' '+fechaCorta(f.fecha))+' de '+f.ini+' a '+f.fin}
@@ -274,6 +274,9 @@ function botResp(q){
   function sin(){return 'No veo trabajos asignados por ahora. Cuando Ángel o Lázaro te asignen uno aparecerá en «Hoy».'}
   if(/^(hola|buenas|buen dia|buenos dias|buenas tardes|hey)\b/.test(n))return '¡Hola, '+DATA.trabajador.split(' ')[0]+'! ¿En qué te ayudo?';
   if(/gracias|listo|ok\b|vale/.test(n)&&n.length<25)return '¡De nada! Aquí estoy si necesitas algo más.';
+  var plx=plantaDe(n);if(plx)return plantaTxt(plx);
+  if(/paisaj|diseno de plantas|que plantas (pongo|puedo|siembro)|que planto|que sembrar|embellec|decorar el jardin|jardin nuevo/.test(n)){botStep='luz';return PAISAJE_INTRO}
+  if(/clima|estacion|temporada|garua|humedad|calor|\bfrio|cuidado de (las )?plantas|cuidar (las )?plantas|plantas hoy/.test(n))return climaTxt();
   if(/herramienta|que llevo|llevar|equipo para/.test(n)){if(!sx)return sin();var hs=lista(sx.f.herr);return 'Para '+resumenJob(sx)+' lleva: '+(hs.length?hs.join(', '):'no hay herramientas indicadas; consulta a Ángel o Lázaro')+'.'}
   if(/con quien|companero|equipo de|cuadrilla|quien va/.test(n)){if(!sx)return sin();var cs=lista(sx.f.comp);return cs.length?'En '+sx.f.servicio+' ('+sx.f.cliente+') vas con: '+cs.join(', ')+'.':'Ese trabajo lo haces tú solo.'}
   if(/siguiente|proximo|que sigue|que toca|mi trabajo|a donde voy|que tengo hoy|que hago hoy/.test(n)){if(!sx)return sin();return 'Tu siguiente trabajo: '+resumenJob(sx)+'.'+(sx.hoy&&L.length>1?' Hoy tienes '+L.length+' trabajos en total.':'')}
@@ -281,7 +284,7 @@ function botResp(q){
   if(/ruta|km|kilometro|vueltas|orden de|paradas/.test(n)){if(L.length<1)return sin();var lg=legs(L);return 'Hoy tienes '+L.length+' parada'+(L.length===1?'':'s')+': '+L.map(function(f,i){return (i+1)+') '+f.ini+' '+f.distrito}).join(' → ')+'.'+(L.length>1?' Recorrido aproximado entre paradas: '+kmTxt(lg.tot)+'.':'')+' Abre «Hoy» para ver el mapa.'}
   if(/hora|a que hora|cuando empiezo|cuando entro/.test(n)){if(!sx)return sin();return sx.hoy?'Tu siguiente trabajo empieza a las '+sx.f.ini+' ('+sx.f.cliente+').':'Tu próximo día de trabajo es el '+(sx.f.dia||'')+' '+fechaCorta(sx.f.fecha)+' a las '+sx.f.ini+' ('+sx.f.cliente+').'}
   if(/semana|plan|manana|agenda|calendario|que dias/.test(n)){var gg=porFecha(),ks=Object.keys(gg).sort();if(!ks.length)return sin();return 'Tu plan: '+ks.map(function(k){return (gg[k][0].dia||'')+' '+fechaCorta(k)+': '+gg[k].map(function(f){return f.ini+' '+f.cliente}).join(', ')}).join(' · ')+'. Más detalle en «Semana».'}
-  if(/pago|pagan|gano|ganancia|cobro|incentivo|plata|sueldo|dinero|cuanto me/.test(n)){if(!g.T)return 'Todavía no hay pagos cargados en tus trabajos.';return 'Llevas '+sol(g.C)+' confirmado con visto bueno'+(g.R?' y '+sol(g.R)+' en revisión':'')+', de una meta semanal de '+sol(g.T)+'. Solo cuenta lo que reciba visto bueno.'}
+  if(/pago|pagan|gano|ganancia|cobro|incentivo|plata|sueldo|dinero|cuanto me/.test(n)){if(PAGOS.length){var up=PAGOS[0];return 'Tu último pago fue de '+sol(up.m)+' ('+diaTxt(up.f)+'). En total ganaste con nosotros '+sol(PTOT)+(PINI?' desde el '+fechaCorta(PINI):'')+'. Lo ves en «Hoy», en «Mis pagos diarios».'}if(!g.T)return 'Todavía no hay pagos registrados.';return 'Llevas '+sol(g.C)+' confirmado con visto bueno'+(g.R?' y '+sol(g.R)+' en revisión':'')+', de una meta semanal de '+sol(g.T)+'. Solo cuenta lo que reciba visto bueno.'}
   if(/foto|evidencia|antes|despues|imagen|subir/.test(n)){var falta=L.filter(function(f){return !f.antes.length||!f.despues.length}).length;return 'En «Hoy», dentro de cada trabajo, toca «Fotos del antes» al llegar y «Fotos del después» al terminar (hasta '+MAXF+' de cada una). Se envían solas.'+(L.length?(falta?' Hoy te faltan fotos en '+falta+' trabajo'+(falta===1?'':'s')+'.':' Hoy ya tienes fotos en todos tus trabajos. ¡Bien!'):'')}
   if(/terming|completar|completado|finalizar|cerrar trabajo|marcar|iniciar|empezar el trabajo/.test(n))return 'Al llegar toca «Iniciar trabajo»; al terminar sube la foto del después y toca «Marcar como completado». Después Ángel o Lázaro dan el visto bueno.';
   if(/instal|app|celular|icono|pantalla de inicio/.test(n))return 'Para instalar: en Android toca «Instalar» en la barra verde de abajo; en iPhone toca Compartir y luego «Agregar a pantalla de inicio».';
@@ -289,11 +292,83 @@ function botResp(q){
   for(var i=0;i<FAQ.length;i++)if(FAQ[i][0].test(n))return FAQ[i][1];
   botPend=q;return null;
 }
+/* ---- Clima, plantas y paisajismo (reglas propias, sin costo) ---- */
+var botFoto='',botFotoPend=false,botStep='',botLuz='',botLuzTxt='',botLugarTxt='';
+var PAISAJE_INTRO='Con gusto te propongo plantas. Si puedes, toca 📷 y manda una foto del lugar. Ahora dime: ¿cuánta luz recibe el lugar?';
+function estacion(){var m=new Date().getMonth()+1;
+  if(m>=12||m<=3)return {k:'verano',t:'verano (calor, sol fuerte y humedad)',tips:'Riega temprano en la mañana o al atardecer, nunca al mediodía. Riega hondo cuando la tierra esté seca a 2 dedos de profundidad. Pon mantillo (hojas secas o corteza) para conservar la humedad y da sombra a las plantas nuevas en las horas de más sol.'};
+  if(m>=6&&m<=9)return {k:'invierno',t:'invierno (frío húmedo y garúa)',tips:'Riega menos: con la garúa y el frío la tierra tarda en secarse y se pudren las raíces. Evita mojar las hojas por la tarde (salen hongos), retira hojas caídas y poda solo lo seco o enfermo. Casi no abones.'};
+  return {k:'media',t:'temporada de transición (templado)',tips:'Es buen momento para sembrar, abonar y podar para dar forma. Riega cuando la tierra esté seca a 2 dedos y vigila plagas, porque con el cambio de clima aparecen más.'}}
+function climaTxt(){var e=estacion();return 'Estamos en '+e.t+' en Lima. '+e.tips+' Si me dices qué planta es (rosal, césped, suculentas, palmera, ficus, buganvilia, lavanda, hortensia…), te doy su cuidado exacto. Y si hay lluvia fuerte o viento peligroso, no trabajes en altura y avisa a Ángel o Lázaro.'}
+var PL=[
+ [/cesped|pasto|grass/,'Césped','Córtalo a 4–5 cm sin quitar más de un tercio de la altura. Riega hondo 2–3 veces por semana y abona cada 2 meses.','Riega temprano y no lo cortes muy bajo: el sol fuerte lo quema.','Riega solo 1 vez por semana, no abones y evita pisarlo cuando está mojado.'],
+ [/\brosa|rosal/,'Rosales','Necesitan 5–6 horas de sol, riego profundo en la base (sin mojar hojas) y abono cada 6–8 semanas. Quita las flores marchitas.','Riega 2–3 veces por semana y vigila pulgón y arañita roja.','Es la época de poda: deja 3–5 ramas fuertes y corta sobre una yema hacia afuera; riega poco.'],
+ [/suculent|cactus|crasa|echeveria|agave/,'Suculentas y cactus','Luz brillante, poco riego y sustrato muy drenado (arena o piedra pómez). Riega solo cuando la tierra esté totalmente seca.','Riega cada 7–10 días; si el sol es muy fuerte, dales media sombra en las horas centrales.','Riega cada 3–4 semanas o menos: la humedad y el frío las pudren. Que no se queden mojadas.'],
+ [/palmera|areca|kentia|palma/,'Palmeras','Prefieren luz brillante sin sol directo muy fuerte, riego regular sin encharcar y abono cada 2–3 meses. Corta solo hojas totalmente secas.','Riega 2 veces por semana y limpia el polvo de las hojas.','Riega 1 vez por semana o menos y evita corrientes de aire frío.'],
+ [/ficus|gomero/,'Ficus','Luz brillante; riega cuando los primeros 3 cm de tierra estén secos. No lo cambies de lugar seguido: bota hojas si se mueve o se encharca.','Riega 1–2 veces por semana y limpia las hojas con un paño húmedo.','Riega cada 10–14 días y mantenlo lejos de corrientes frías.'],
+ [/buganvilia|bugambilia|trinitaria/,'Buganvilia','Ama el sol directo; florece más con poca agua y poco abono. Poda después de la floración.','Riega 1 vez por semana; es su época de más flores.','Casi no la riegues ni la abones; puedes podar ligeramente para dar forma.'],
+ [/geranio/,'Geranios','Sol o media sombra, tierra que drene bien y riego cuando la superficie esté seca. Quita flores y hojas secas para que siga floreciendo.','Riega 2–3 veces por semana y protégelos del sol de mediodía.','Riega poco y evita mojar las hojas para prevenir hongos.'],
+ [/lavanda|romero|salvia|tomillo|hierba|aromatic/,'Lavanda y romero (aromáticas)','Mucho sol, suelo seco y arenoso y riego escaso. Poda suave después de florecer.','Riega cada 5–7 días.','Riega cada 2 semanas o menos; el exceso de agua es su enemigo.'],
+ [/hortensia/,'Hortensias','Media sombra y tierra siempre húmeda pero sin encharcar. Abona en primavera y poda después de la floración.','Riega a diario o interdiario y dales sombra en las horas más fuertes.','Riega menos y retira las ramas secas.'],
+ [/orquidea/,'Orquídeas','Luz brillante sin sol directo y riego solo cuando la corteza o las raíces se vean secas. No dejes agua en el plato.','Riega 1–2 veces por semana.','Riega cada 10–14 días y no dejes agua en las hojas por la noche.'],
+ [/helecho/,'Helechos','Sombra o luz suave, tierra y ambiente húmedos y abono ligero. No toleran sol directo.','Riega 2–3 veces por semana y rocía las hojas.','Riega cuando la superficie esté seca; con la humedad de Lima necesitan poco.'],
+ [/aloe|sabila/,'Aloe (sábila)','Luz brillante, riego escaso y buen drenaje.','Riega cada 10 días.','Riega 1 vez al mes o menos.'],
+ [/jazmin/,'Jazmín','Sol o media sombra, riego regular y un soporte para trepar. Poda después de la floración.','Riega 2–3 veces por semana; es su mayor floración.','Riega poco y no lo abones.'],
+ [/sanseviera|sansevieria|lengua de suegra|espada de san jorge/,'Lengua de suegra','Aguanta poca luz y poco riego; lo que más la daña es el exceso de agua.','Riega cada 10–14 días.','Riega cada 3–4 semanas.'],
+ [/monstera|costilla de adan|pothos|potus|hiedra/,'Monstera, potus y hiedra','Luz media o suave sin sol directo, riego cuando la superficie esté seca y limpieza de hojas con paño húmedo.','Riega 1–2 veces por semana.','Riega cada 10–14 días y evita mojar mucho.'],
+ [/bambu/,'Bambú','Luz brillante o media sombra y riego regular; el bambú de agua necesita cambiar el agua cada semana.','Mantén la tierra húmeda o renueva el agua.','Riega menos y protégelo del frío.'],
+ [/\bseto|ligustro|tuya|thuja|cipres|arbusto/,'Setos y arbustos','Poda de formación 2–3 veces al año sin cortar la madera vieja de golpe; riego profundo y abono en primavera.','Riega hondo 1–2 veces por semana y poda ligero para no quemar la planta.','Riega poco y aprovecha para retirar ramas secas.']
+];
+function plantaDe(n){for(var i=0;i<PL.length;i++)if(PL[i][0].test(n))return PL[i];return null}
+function plantaTxt(p){var e=estacion();return p[1]+': '+p[2]+' Ahora estamos en '+e.t+': '+(e.k==='verano'?p[3]:e.k==='invierno'?p[4]:'riega cuando la tierra esté seca a 2 dedos y aprovecha para abonar.')+' Si ves manchas, plagas u hojas amarillas, toma una foto de cerca y súbela en tu reporte.'}
+var LUZ={sol:['Sol directo',['Lavanda','Romero','Geranios','Buganvilia','Agaves y suculentas','Rosales']],media:['Media sombra',['Hortensias','Agapantos','Palmera areca','Aspidistra','Clivia','Geranios en la zona con más luz']],sombra:['Sombra',['Helechos','Aspidistra','Lengua de suegra','Monstera o potus','Clivia','Hiedra']]};
+var LUGAR={tierra:'Jardín con tierra',maceta:'Macetas o jardinera',muro:'Muro o pared',interior:'Interior'};
+function propuesta(luz,lugar){
+  var P=LUZ[luz][1],e=estacion(),t='Propuesta para '+LUGAR[lugar].toLowerCase()+' con '+LUZ[luz][0].toLowerCase()+':\n';
+  if(lugar==='tierra')t+='• Atrás (las más altas): '+P[0]+' y '+P[1]+'.\n• En el medio (flor y volumen): '+P[2]+' y '+P[3]+'.\n• Al borde (bajas): '+P[4]+' y '+P[5]+'.\nAgrúpalas en grupos de 3 o 5 del mismo tipo, haz curvas suaves en vez de líneas rectas y cubre la tierra con mantillo, corteza o piedra.';
+  else if(lugar==='maceta')t+='• Usa macetas de distintas alturas en grupos de 3: atrás '+P[0]+', al centro '+P[2]+', adelante '+P[4]+'.\n• Suma '+P[1]+' o '+P[3]+' para dar color.\nTodas con huecos de drenaje y plato; deja espacio entre macetas para que circule el aire.';
+  else if(lugar==='muro'){var tr=luz==='sol'?'Jazmín o buganvilia':'hiedra o potus';t+='• Para trepar en la pared: '+tr+' con guías o malla.\n• Abajo, en macetero largo: '+P[1]+' y '+P[4]+'.\nSi quieres jardín vertical, usa maceteros colgantes y plantas que no pesen.'}
+  else t+='• Plantas de interior que aguantan poca luz: lengua de suegra, potus, monstera, aspidistra y helechos.\n• Ponlas cerca de una ventana con luz suave, sin sol directo, y con plato de drenaje.';
+  t+='\nÉpoca: estamos en '+e.t+'. '+(e.k==='verano'?'Siembra temprano en la mañana, riega seguido las plantas nuevas las primeras 2 semanas y dales sombra en las horas más fuertes.':e.k==='invierno'?'Siembra solo lo resistente y riega poco; la garúa ya aporta humedad.':'Es buen momento para sembrar: riega seguido las primeras 2 semanas.');
+  return t;
+}
+function botSay(r,t,img){botMsgs.push({r:r,t:t,img:img||''});render();var c=document.getElementById('chat');if(c)c.scrollTop=c.scrollHeight}
+function botFotoLista(url){botFoto=url;botStep='luz';botFotoPend=false;botSay('yo','📷 Foto del lugar',url);botSay('bot','¡Gracias por la foto! Con dos preguntas rápidas te propongo plantas. ¿Cuánta luz recibe el lugar?')}
+function botFotoEnviar(){
+  var sx=sigTrabajo(),f=sx?sx.f:null;
+  if(!f){var T=(DATA.filas||[]).slice().sort(function(x,y){return (x.fecha+x.ini)<(y.fecha+y.ini)?-1:1});f=T[T.length-1]}
+  botFotoPend=false;
+  if(!f||!botFoto||!window.google||!google.script){botSay('bot','No pude enviarla ahora: necesito que tengas al menos un trabajo registrado. Escríbele a Ángel o Lázaro.');return}
+  botSay('bot','Enviando tu foto a Ángel y Lázaro…');
+  runner(function(link){
+    f.antes=(f.antes||[]).concat([link||'https://drive.google.com/']);
+    var txt=llNota(f,(llStrip(f.nota)?llStrip(f.nota)+' | ':'')+'🪴 Foto para diseño de paisajismo ('+(botLugarTxt||'lugar')+', '+(botLuzTxt||'luz')+')');f.nota=txt;
+    google.script.run.withSuccessHandler(function(){botSay('bot','Listo, ya la recibieron (quedó en «'+f.servicio+'»). Ellos te responderán con el diseño visual.')}).withFailureHandler(function(){botSay('bot','La foto se envió, pero no pude dejar el aviso. Escribe en la nota de tu trabajo: «foto para paisajismo».')}).guardarNota(TOKEN,f.clave,txt)
+  },function(){botSay('bot','No se pudo enviar la foto. Revisa tu conexión e intenta otra vez.')}).subirFoto(TOKEN,f.clave,'antes',botFoto);
+}
+document.addEventListener('change',function(e){
+  var ph=e.target&&e.target.id==='botPh'?e.target:null;if(!ph||!ph.files||!ph.files.length)return;
+  var file=ph.files[0];ph.value='';
+  reducir(file,function(url){botFotoLista(url)},function(){botSay('bot','No pude leer la foto. Intenta con otra.')});
+});
+document.addEventListener('click',function(e){
+  var st=e.target.closest&&e.target.closest('[data-botstep]');
+  if(st){var q=st.dataset.botstep.split(':');
+    if(q[0]==='luz'){botLuz=q[1];botLuzTxt=LUZ[q[1]][0];botStep='lugar';botSay('yo',botLuzTxt);botSay('bot','Anotado. ¿Qué tipo de lugar es?');return}
+    if(q[0]==='lugar'){botLugarTxt=LUGAR[q[1]];botStep='';botSay('yo',botLugarTxt);botFotoPend=!!botFoto;botSay('bot',propuesta(botLuz,q[1])+(botFoto?'\n\n¿Quieres que le mande tu foto a Ángel y Lázaro para que te preparen el diseño visual?':'\n\nSi quieres un diseño visual, toca 📷 y manda una foto del lugar.'));return}
+  }
+  if(e.target.closest&&e.target.closest('[data-botfoto="1"]')){botFotoEnviar();return}
+  if(e.target.closest&&e.target.closest('[data-botfoto="0"]')){botFotoPend=false;render();return}
+});
 function botHTML(){
   var h='<div class="chat" id="chat" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding:4px 2px">';
-  botMsgs.forEach(function(m){h+='<div style="align-self:'+(m.r==='yo'?'flex-end':'flex-start')+';max-width:88%;background:'+(m.r==='yo'?'var(--g1)':'var(--card)')+';color:'+(m.r==='yo'?'var(--on)':'var(--fg)')+';border:1px solid var(--line);border-radius:16px;padding:10px 14px;white-space:pre-wrap">'+esc(m.t)+'</div>'});
+  botMsgs.forEach(function(m){h+='<div style="align-self:'+(m.r==='yo'?'flex-end':'flex-start')+';max-width:88%;background:'+(m.r==='yo'?'var(--g1)':'var(--card)')+';color:'+(m.r==='yo'?'var(--on)':'var(--fg)')+';border:1px solid var(--line);border-radius:16px;padding:10px 14px;white-space:pre-wrap">'+(m.img?'<img src="'+m.img+'" alt="Foto del lugar" style="width:100%;max-width:220px;border-radius:12px;display:block;margin-bottom:6px">':'')+esc(m.t)+'</div>'});
   h+='</div>';
   if(botPend)h+='<div class="msg info">¿Quieres que le mande esta pregunta a Ángel y Lázaro? <button class="link" data-botsend="1" type="button">Sí, enviar</button><button class="link" data-botno="1" type="button">No</button></div>';
+  if(botFotoPend)h+='<div class="msg info">¿Enviar tu foto a Ángel y Lázaro? <button class="link" data-botfoto="1" type="button">Sí, enviar</button><button class="link" data-botfoto="0" type="button">No</button></div>';
+  if(botStep==='luz')h+='<div class="chips" style="margin:6px 0">'+Object.keys(LUZ).map(function(k){return '<button class="chip" type="button" data-botstep="luz:'+k+'" style="cursor:pointer;font:inherit">'+(k==='sol'?'☀ ':k==='media'?'⛅ ':'🌑 ')+LUZ[k][0]+'</button>'}).join('')+'</div>';
+  else if(botStep==='lugar')h+='<div class="chips" style="margin:6px 0">'+Object.keys(LUGAR).map(function(k){return '<button class="chip" type="button" data-botstep="lugar:'+k+'" style="cursor:pointer;font:inherit">'+LUGAR[k]+'</button>'}).join('')+'</div>';
+  h+='<div class="chips" style="margin:6px 0"><label class="chip" style="cursor:pointer;font:inherit">📷 Foto del lugar<input id="botPh" type="file" accept="image/*" style="display:none"></label></div>';
   h+='<div class="chips" style="margin:6px 0">'+BOTQ.map(function(q,i){return '<button class="chip" type="button" data-botq="'+i+'" style="cursor:pointer;font:inherit">'+esc(q)+'</button>'}).join('')+'</div>';
   h+='<form id="botForm" style="display:flex;gap:8px"><input id="botIn" type="text" maxlength="200" autocomplete="off" placeholder="Escribe tu pregunta…" style="flex:1;min-width:0;min-height:48px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:14px;padding:0 14px;font:inherit"><button class="btn pri" type="submit" style="width:auto;flex:none;padding:0 16px">Enviar</button></form>';
   return '<section class="prog"><h2>Asistente</h2>'+h+'<small>Responde con tus datos de trabajo. Si no sabe, puede enviar tu pregunta a Ángel y Lázaro.</small></section>';
@@ -368,7 +443,7 @@ function render(){
   h+='<div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="hoy" aria-selected="'+(tab==='hoy')+'" type="button">Hoy</button><button class="tab" role="tab" data-tab="semana" aria-selected="'+(tab==='semana')+'" type="button">Semana</button><button class="tab" role="tab" data-tab="asistente" aria-selected="'+(tab==='asistente')+'" type="button">Asistente</button><button class="tab" role="tab" data-tab="reporte" aria-selected="'+(tab==='reporte')+'" type="button">Reporte</button><button class="tab" role="tab" data-tab="avisos" aria-selected="'+(tab==='avisos')+'" type="button">Avisos'+(NA?'<span class="dot">'+NA+'</span>':'')+'</button></div>';
   if(aviso)h+='<div class="msg bad" role="alert">'+esc(aviso)+'</div>';
   if(tab==='hoy'){
-    h+=rutaCard(L,'Mi ruta de hoy')+ganCard()+payCard()+progCard()+llegCard()+estCard();
+    h+=rutaCard(L,'Mi ruta de hoy')+payCard()+progCard()+llegCard()+estCard();
     if(L.length){L.forEach(function(f){h+=job(f,true,nx===f,DATA.filas.indexOf(f))});if(!nx)h+='<div class="empty"><b>¡Jornada completada!</b>Buen trabajo, '+esc(DATA.trabajador.split(' ')[0])+'.</div>'}
     else{var prox=Object.keys(g).filter(function(k){return k>hoy}).sort()[0];h+='<div class="empty"><b>Hoy no tienes trabajos</b>'+(prox?'Tu próximo día de trabajo es el '+esc((g[prox][0].dia||''))+' '+fechaCorta(prox)+'. Míralo en «Mi semana».':'Cuando te asignen uno aparecerá aquí.')+'</div>'}
   }else if(tab==='asistente'){
