@@ -251,8 +251,8 @@ function semanaView(g,hoy){
 document.addEventListener('click',function(e){var sd=e.target.closest&&e.target.closest('[data-sday]');if(!sd)return;semSel=sd.dataset.sday;render();var el=document.getElementById('semdet');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 var rutaAbierta={};
 /* ---- Asistente ---- */
-var botMsgs=[{r:'bot',t:'¡Hola! Soy el asistente de Martínez Bazán. Pregúntame por tu siguiente trabajo, la hora, el lugar, las herramientas, tu pago o cómo subir fotos. También sé de poda, riego, seguridad y cuidado de plantas según el clima, y puedo proponerte un diseño de plantas si me mandas una foto del lugar (toca 📷).'}],botPend='';
-var BOTQ=['¿Cuál es mi siguiente trabajo?','¿Qué herramientas llevo?','¿Cuánto gano?','Mi plan de la semana','¿Cómo subo las fotos?','El cliente no responde','🌦 Cuidado de plantas hoy','🪴 Propuesta de paisajismo'];
+var botMsgs=[{r:'bot',t:'¡Hola! Soy el asistente de Martínez Bazán. Pregúntame por tu siguiente trabajo, la hora, el lugar, las herramientas, tu pago o cómo subir fotos. También sé de poda, riego, seguridad y cuidado de plantas según el clima, y si me mandas la foto de una planta (toca 🌿 Mandar foto de una planta) Ángel y Lázaro te dicen cómo se llama y cómo cuidarla.'}],botPend='';
+var BOTQ=['¿Cuál es mi siguiente trabajo?','¿Qué herramientas llevo?','¿Cuánto gano?','Mi plan de la semana','¿Cómo subo las fotos?','El cliente no responde','🌦 Cuidado de plantas hoy'];
 function hoyList(){return porFecha()[hoyISO()]||[]}
 function sigTrabajo(){var L=hoyList(),nx=null;L.forEach(function(f){if(!nx&&f.estado!=='completada')nx=f});if(nx)return {f:nx,hoy:true};var g=porFecha(),ks=Object.keys(g).filter(function(k){return k>hoyISO()}).sort();return ks.length?{f:g[ks[0]][0],hoy:false}:null}
 function resumenJob(x){var f=x.f;return f.servicio+' en '+f.cliente+' ('+f.distrito+(f.direccion?', '+f.direccion:'')+'), '+(x.hoy?'hoy':'el '+(f.dia||'')+' '+fechaCorta(f.fecha))+' de '+f.ini+' a '+f.fin}
@@ -274,8 +274,8 @@ function botResp(q){
   function sin(){return 'No veo trabajos asignados por ahora. Cuando Ángel o Lázaro te asignen uno aparecerá en «Hoy».'}
   if(/^(hola|buenas|buen dia|buenos dias|buenas tardes|hey)\b/.test(n))return '¡Hola, '+DATA.trabajador.split(' ')[0]+'! ¿En qué te ayudo?';
   if(/gracias|listo|ok\b|vale/.test(n)&&n.length<25)return '¡De nada! Aquí estoy si necesitas algo más.';
+  var sit0=situacion(n);if(sit0){var plz=plantaDe(n);return (plz&&!botPlanta?plantaTxt(plz)+'\n\n':'')+sit0}
   var plx=plantaDe(n);if(plx)return plantaTxt(plx);
-  if(/paisaj|diseno de plantas|que plantas (pongo|puedo|siembro)|que planto|que sembrar|embellec|decorar el jardin|jardin nuevo/.test(n)){botStep='luz';return PAISAJE_INTRO}
   if(/clima|estacion|temporada|garua|humedad|calor|\bfrio|cuidado de (las )?plantas|cuidar (las )?plantas|plantas hoy/.test(n))return climaTxt();
   if(/herramienta|que llevo|llevar|equipo para/.test(n)){if(!sx)return sin();var hs=lista(sx.f.herr);return 'Para '+resumenJob(sx)+' lleva: '+(hs.length?hs.join(', '):'no hay herramientas indicadas; consulta a Ángel o Lázaro')+'.'}
   if(/con quien|companero|equipo de|cuadrilla|quien va/.test(n)){if(!sx)return sin();var cs=lista(sx.f.comp);return cs.length?'En '+sx.f.servicio+' ('+sx.f.cliente+') vas con: '+cs.join(', ')+'.':'Ese trabajo lo haces tú solo.'}
@@ -301,23 +301,29 @@ function estacion(){var m=new Date().getMonth()+1;
   return {k:'media',t:'temporada de transición (templado)',tips:'Es buen momento para sembrar, abonar y podar para dar forma. Riega cuando la tierra esté seca a 2 dedos y vigila plagas, porque con el cambio de clima aparecen más.'}}
 function climaTxt(){var e=estacion();return 'Estamos en '+e.t+' en Lima. '+e.tips+' Si me dices qué planta es (rosal, césped, suculentas, palmera, ficus, buganvilia, lavanda, hortensia…), te doy su cuidado exacto. Y si hay lluvia fuerte o viento peligroso, no trabajes en altura y avisa a Ángel o Lázaro.'}
 var PL=[
- [/cesped|pasto|grass/,'Césped','Córtalo a 4–5 cm sin quitar más de un tercio de la altura. Riega hondo 2–3 veces por semana y abona cada 2 meses.','Riega temprano y no lo cortes muy bajo: el sol fuerte lo quema.','Riega solo 1 vez por semana, no abones y evita pisarlo cuando está mojado.'],
- [/\brosa|rosal/,'Rosales','Necesitan 5–6 horas de sol, riego profundo en la base (sin mojar hojas) y abono cada 6–8 semanas. Quita las flores marchitas.','Riega 2–3 veces por semana y vigila pulgón y arañita roja.','Es la época de poda: deja 3–5 ramas fuertes y corta sobre una yema hacia afuera; riega poco.'],
- [/suculent|cactus|crasa|echeveria|agave/,'Suculentas y cactus','Luz brillante, poco riego y sustrato muy drenado (arena o piedra pómez). Riega solo cuando la tierra esté totalmente seca.','Riega cada 7–10 días; si el sol es muy fuerte, dales media sombra en las horas centrales.','Riega cada 3–4 semanas o menos: la humedad y el frío las pudren. Que no se queden mojadas.'],
- [/palmera|areca|kentia|palma/,'Palmeras','Prefieren luz brillante sin sol directo muy fuerte, riego regular sin encharcar y abono cada 2–3 meses. Corta solo hojas totalmente secas.','Riega 2 veces por semana y limpia el polvo de las hojas.','Riega 1 vez por semana o menos y evita corrientes de aire frío.'],
+ [/cesped|pasto|grass|poaceae|pennisetum|stenotaphrum|cynodon|lolium|kikuyo/,'Césped','Córtalo a 4–5 cm sin quitar más de un tercio de la altura. Riega hondo 2–3 veces por semana y abona cada 2 meses.','Riega temprano y no lo cortes muy bajo: el sol fuerte lo quema.','Riega solo 1 vez por semana, no abones y evita pisarlo cuando está mojado.'],
+ [/\brosa|rosal|rosaceae/,'Rosales','Necesitan 5–6 horas de sol, riego profundo en la base (sin mojar hojas) y abono cada 6–8 semanas. Quita las flores marchitas.','Riega 2–3 veces por semana y vigila pulgón y arañita roja.','Es la época de poda: deja 3–5 ramas fuertes y corta sobre una yema hacia afuera; riega poco.'],
+ [/suculent|cactus|crasa|echeveria|agave|sedum|crassula|sempervivum|opuntia|cactaceae/,'Suculentas y cactus','Luz brillante, poco riego y sustrato muy drenado (arena o piedra pómez). Riega solo cuando la tierra esté totalmente seca.','Riega cada 7–10 días; si el sol es muy fuerte, dales media sombra en las horas centrales.','Riega cada 3–4 semanas o menos: la humedad y el frío las pudren. Que no se queden mojadas.'],
+ [/palmera|areca|kentia|palma|arecaceae|dypsis|phoenix|washingtonia|chamaedorea/,'Palmeras','Prefieren luz brillante sin sol directo muy fuerte, riego regular sin encharcar y abono cada 2–3 meses. Corta solo hojas totalmente secas.','Riega 2 veces por semana y limpia el polvo de las hojas.','Riega 1 vez por semana o menos y evita corrientes de aire frío.'],
  [/ficus|gomero/,'Ficus','Luz brillante; riega cuando los primeros 3 cm de tierra estén secos. No lo cambies de lugar seguido: bota hojas si se mueve o se encharca.','Riega 1–2 veces por semana y limpia las hojas con un paño húmedo.','Riega cada 10–14 días y mantenlo lejos de corrientes frías.'],
- [/buganvilia|bugambilia|trinitaria/,'Buganvilia','Ama el sol directo; florece más con poca agua y poco abono. Poda después de la floración.','Riega 1 vez por semana; es su época de más flores.','Casi no la riegues ni la abones; puedes podar ligeramente para dar forma.'],
- [/geranio/,'Geranios','Sol o media sombra, tierra que drene bien y riego cuando la superficie esté seca. Quita flores y hojas secas para que siga floreciendo.','Riega 2–3 veces por semana y protégelos del sol de mediodía.','Riega poco y evita mojar las hojas para prevenir hongos.'],
- [/lavanda|romero|salvia|tomillo|hierba|aromatic/,'Lavanda y romero (aromáticas)','Mucho sol, suelo seco y arenoso y riego escaso. Poda suave después de florecer.','Riega cada 5–7 días.','Riega cada 2 semanas o menos; el exceso de agua es su enemigo.'],
- [/hortensia/,'Hortensias','Media sombra y tierra siempre húmeda pero sin encharcar. Abona en primavera y poda después de la floración.','Riega a diario o interdiario y dales sombra en las horas más fuertes.','Riega menos y retira las ramas secas.'],
- [/orquidea/,'Orquídeas','Luz brillante sin sol directo y riego solo cuando la corteza o las raíces se vean secas. No dejes agua en el plato.','Riega 1–2 veces por semana.','Riega cada 10–14 días y no dejes agua en las hojas por la noche.'],
- [/helecho/,'Helechos','Sombra o luz suave, tierra y ambiente húmedos y abono ligero. No toleran sol directo.','Riega 2–3 veces por semana y rocía las hojas.','Riega cuando la superficie esté seca; con la humedad de Lima necesitan poco.'],
+ [/buganvilia|bugambilia|trinitaria|bougainvillea/,'Buganvilia','Ama el sol directo; florece más con poca agua y poco abono. Poda después de la floración.','Riega 1 vez por semana; es su época de más flores.','Casi no la riegues ni la abones; puedes podar ligeramente para dar forma.'],
+ [/geranio|pelargonium|geranium/,'Geranios','Sol o media sombra, tierra que drene bien y riego cuando la superficie esté seca. Quita flores y hojas secas para que siga floreciendo.','Riega 2–3 veces por semana y protégelos del sol de mediodía.','Riega poco y evita mojar las hojas para prevenir hongos.'],
+ [/lavanda|romero|salvia|tomillo|hierba|aromatic|lavandula|rosmarinus|thymus/,'Lavanda y romero (aromáticas)','Mucho sol, suelo seco y arenoso y riego escaso. Poda suave después de florecer.','Riega cada 5–7 días.','Riega cada 2 semanas o menos; el exceso de agua es su enemigo.'],
+ [/hortensia|hydrangea/,'Hortensias','Media sombra y tierra siempre húmeda pero sin encharcar. Abona en primavera y poda después de la floración.','Riega a diario o interdiario y dales sombra en las horas más fuertes.','Riega menos y retira las ramas secas.'],
+ [/orquidea|orchidaceae|phalaenopsis|cattleya/,'Orquídeas','Luz brillante sin sol directo y riego solo cuando la corteza o las raíces se vean secas. No dejes agua en el plato.','Riega 1–2 veces por semana.','Riega cada 10–14 días y no dejes agua en las hojas por la noche.'],
+ [/helecho|nephrolepis|adiantum|pteridophyta/,'Helechos','Sombra o luz suave, tierra y ambiente húmedos y abono ligero. No toleran sol directo.','Riega 2–3 veces por semana y rocía las hojas.','Riega cuando la superficie esté seca; con la humedad de Lima necesitan poco.'],
  [/aloe|sabila/,'Aloe (sábila)','Luz brillante, riego escaso y buen drenaje.','Riega cada 10 días.','Riega 1 vez al mes o menos.'],
- [/jazmin/,'Jazmín','Sol o media sombra, riego regular y un soporte para trepar. Poda después de la floración.','Riega 2–3 veces por semana; es su mayor floración.','Riega poco y no lo abones.'],
- [/sanseviera|sansevieria|lengua de suegra|espada de san jorge/,'Lengua de suegra','Aguanta poca luz y poco riego; lo que más la daña es el exceso de agua.','Riega cada 10–14 días.','Riega cada 3–4 semanas.'],
- [/monstera|costilla de adan|pothos|potus|hiedra/,'Monstera, potus y hiedra','Luz media o suave sin sol directo, riego cuando la superficie esté seca y limpieza de hojas con paño húmedo.','Riega 1–2 veces por semana.','Riega cada 10–14 días y evita mojar mucho.'],
- [/bambu/,'Bambú','Luz brillante o media sombra y riego regular; el bambú de agua necesita cambiar el agua cada semana.','Mantén la tierra húmeda o renueva el agua.','Riega menos y protégelo del frío.'],
- [/\bseto|ligustro|tuya|thuja|cipres|arbusto/,'Setos y arbustos','Poda de formación 2–3 veces al año sin cortar la madera vieja de golpe; riego profundo y abono en primavera.','Riega hondo 1–2 veces por semana y poda ligero para no quemar la planta.','Riega poco y aprovecha para retirar ramas secas.']
+ [/jazmin|jasminum/,'Jazmín','Sol o media sombra, riego regular y un soporte para trepar. Poda después de la floración.','Riega 2–3 veces por semana; es su mayor floración.','Riega poco y no lo abones.'],
+ [/sanseviera|sansevieria|lengua de suegra|espada de san jorge|dracaena/,'Lengua de suegra','Aguanta poca luz y poco riego; lo que más la daña es el exceso de agua.','Riega cada 10–14 días.','Riega cada 3–4 semanas.'],
+ [/monstera|costilla de adan|pothos|potus|hiedra|epipremnum|hedera|philodendron|scindapsus/,'Monstera, potus y hiedra','Luz media o suave sin sol directo, riego cuando la superficie esté seca y limpieza de hojas con paño húmedo.','Riega 1–2 veces por semana.','Riega cada 10–14 días y evita mojar mucho.'],
+ [/bambu|bambusa|phyllostachys/,'Bambú','Luz brillante o media sombra y riego regular; el bambú de agua necesita cambiar el agua cada semana.','Mantén la tierra húmeda o renueva el agua.','Riega menos y protégelo del frío.'],
+ [/\bseto|ligustro|tuya|thuja|cipres|arbusto|ligustrum|cupressus|buxus|callistemon/,'Setos y arbustos','Poda de formación 2–3 veces al año sin cortar la madera vieja de golpe; riego profundo y abono en primavera.','Riega hondo 1–2 veces por semana y poda ligero para no quemar la planta.','Riega poco y aprovecha para retirar ramas secas.'],
+ [/hibisco|hibiscus|cucarda/,'Hibisco','Sol o media sombra, riego frecuente sin encharcar y abono cada mes en época de flor. Poda las ramas largas para que ramifique.','Riega 3 veces por semana; la flor dura poco, retírala cuando se marchite.','Riega menos y poda ligero; puede perder hojas con el frío.'],
+ [/agapanto|agapanthus/,'Agapanto','Sol o media sombra y riego regular. Aguanta bien el calor y la sequía corta. Corta las varas de flor cuando se secan.','Riega 2 veces por semana; es su época de flor.','Riega poco y limpia las hojas secas.'],
+ [/clorofito|chlorophytum|cinta\b|mala madre/,'Cinta (mala madre)','Luz suave y riego cuando la superficie esté seca. Aguanta bien el descuido; las puntas marrones suelen ser por agua muy dura o aire seco.','Riega 1–2 veces por semana.','Riega cada 10–14 días.'],
+ [/spathiphyllum|cuna de moises|espatifilo/,'Cuna de Moisés','Luz suave, sin sol directo, y tierra apenas húmeda. Si se cae la hoja, necesita agua.','Riega 2 veces por semana y limpia las hojas.','Riega cada 7–10 días y evita corrientes frías.'],
+ [/zamioculca|zamioculcas|zz\b/,'Zamioculca','Luz suave y muy poco riego: guarda agua en el rizoma. El exceso de agua la pudre.','Riega cada 10–14 días.','Riega cada 3–4 semanas.'],
+ [/begonia/,'Begonia','Luz brillante sin sol directo y tierra apenas húmeda. No mojes las hojas para evitar hongos.','Riega 2 veces por semana y dale media sombra.','Riega poco y retira hojas caídas.']
 ];
 function plantaDe(n){for(var i=0;i<PL.length;i++)if(PL[i][0].test(n))return PL[i];return null}
 function plantaTxt(p){var e=estacion();return p[1]+': '+p[2]+' Ahora estamos en '+e.t+': '+(e.k==='verano'?p[3]:e.k==='invierno'?p[4]:'riega cuando la tierra esté seca a 2 dedos y aprovecha para abonar.')+' Si ves manchas, plagas u hojas amarillas, toma una foto de cerca y súbela en tu reporte.'}
@@ -420,16 +426,48 @@ document.addEventListener('click',function(e){
   var c=e.target.closest('[data-edc]');if(c&&ED.sel>=0){var it=ED.items[ED.sel],k=c.dataset.edc;if(k==='mas')it.s=Math.min(4,it.s*1.18);else if(k==='menos')it.s=Math.max(.25,it.s/1.18);else if(k==='voltear')it.f=!it.f;else if(k==='borrar'){ED.items.splice(ED.sel,1);ED.sel=-1}edCtl();edDraw();return}
   var d=e.target.closest('[data-ed]');if(d){var k2=d.dataset.ed;if(k2==='cerrar')edCerrar();else if(k2==='bajar')edDescargar();else if(k2==='compartir')edCompartir();else if(k2==='enviar')edEnviar()}
 });
+/* ---- Foto de planta: se envía a Ángel y Lázaro; el asistente da cuidados por situación ---- */
+var botPlanta=null;
+var SITQ=['Hojas amarillas','Puntas secas o marrones','Manchas o plagas','Se ve decaída o caída','Está bien, quiero mantenerla'];
+function situacion(n){
+  var e=estacion(),r='';
+  if(/amarill/.test(n))r='Hojas amarillas: lo más común es exceso de riego o mal drenaje. Mete el dedo 2 cm en la tierra: si está mojada, deja de regar unos días y afloja la tierra; si está seca y las hojas de abajo amarillean, falta riego o abono. Retira las hojas amarillas. También pasa con poca luz.'+(e.k==='invierno'?' En invierno, con la garúa, casi siempre es por exceso de agua.':'');
+  else if(/puntas|seca|marron|cafe|quemad/.test(n)&&!/riego|regar|cuando riego/.test(n))r='Puntas secas o marrones: suele ser riego irregular, aire seco, sol fuerte en las horas centrales o sal del abono. Riega hondo y parejo, muévela a un lugar con luz suave y corta con tijera limpia solo lo seco.'+(e.k==='verano'?' En verano protégela del sol de mediodía.':'');
+  else if(/mancha|plaga|bicho|insecto|pulgon|cochinilla|hongo|pegajos|polvo blanco|arana|mosca/.test(n))r='Manchas o plagas: revisa el envés de las hojas y los tallos. Aparta la planta si puedes, límpiala con agua y jabón suave y quita las hojas muy afectadas. No apliques ningún producto que no esté indicado en el trabajo. Toma una foto de cerca y súbela en tu reporte para que Ángel o Lázaro te digan qué usar.';
+  else if(/decaid|caida|marchit|mustia|se muere|se esta muriendo|flacida|triste/.test(n))r='Planta decaída: toca la tierra. Si está seca y dura, riega hondo y déjala en sombra unas horas. Si está empapada, deja de regar, afloja la tierra y asegura que drene. Si huele mal o la base está blanda, son raíces podridas: avisa a Ángel o Lázaro.'+(e.k==='verano'?' Con calor fuerte puede marchitarse al mediodía y recuperarse en la tarde: es normal si la tierra tiene humedad.':'');
+  else if(/esta bien|mantener|mantenerla/.test(n))r='Para mantenerla sana: riega solo cuando la tierra esté seca a 2 dedos, quita hojas secas, límpiala de polvo y dale luz según su tipo. '+e.tips;
+  if(r&&botPlanta&&botPlanta.nombre)r='Sobre tu '+botPlanta.nombre+': '+r;
+  return r;
+}
+function botIdent(file){
+  reducir(file,function(url){
+    botFoto=url;botSay('yo','🌿 Foto de la planta',url);
+    botEnviarPlanta();
+  },function(){botSay('bot','No pude leer la foto. Intenta con otra.')});
+}
+function botEnviarPlanta(){
+  var sx=sigTrabajo(),f=sx?sx.f:null;
+  if(!f){var T=(DATA.filas||[]).slice().sort(function(x,y){return (x.fecha+x.ini)<(y.fecha+y.ini)?-1:1});f=T[T.length-1]}
+  if(!f||!window.google||!google.script){botSay('bot','No pude enviarla ahora: necesito que tengas al menos un trabajo registrado. Escríbele a Ángel o Lázaro.');return}
+  botSay('bot','Enviando tu foto a Ángel y Lázaro para que te digan qué planta es…');
+  runner(function(link){
+    f.antes=(f.antes||[]).concat([link||'https://drive.google.com/']);
+    var txt=llNota(f,(llStrip(f.nota)?llStrip(f.nota)+' | ':'')+'🌿 Consulta: foto de planta para identificar y cuidados');f.nota=txt;
+    google.script.run.withSuccessHandler(function(){botStep='sit';botSay('bot','Listo, ya la recibieron (quedó en «'+f.servicio+'»). Te dirán cómo se llama y cómo cuidarla.\n\nMientras tanto, si ya sabes cómo se llama, escríbelo (ej.: «rosal», «ficus», «césped») y te doy su cuidado. O cuéntame qué le pasa:')}).withFailureHandler(function(){botSay('bot','La foto se envió, pero no pude dejar el aviso. Escribe en la nota de tu trabajo: «foto de planta para identificar».')}).guardarNota(TOKEN,f.clave,txt)
+  },function(){botSay('bot','No se pudo enviar la foto. Revisa tu conexión e intenta otra vez.')}).subirFoto(TOKEN,f.clave,'antes',botFoto);
+}
+document.addEventListener('change',function(e){var i=e.target&&e.target.id==='botId'?e.target:null;if(!i||!i.files||!i.files.length)return;var f=i.files[0];i.value='';botIdent(f)});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-botsit]');if(b){var q=SITQ[+b.dataset.botsit];botStep='';botSay('yo',q);var r=situacion(nrm(q));botSay('bot',r||'Cuéntame con más detalle qué ves en la planta.')}});
 function botHTML(){
   var h='<div class="chat" id="chat" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding:4px 2px">';
   botMsgs.forEach(function(m){h+='<div style="align-self:'+(m.r==='yo'?'flex-end':'flex-start')+';max-width:88%;background:'+(m.r==='yo'?'var(--g1)':'var(--card)')+';color:'+(m.r==='yo'?'var(--on)':'var(--fg)')+';border:1px solid var(--line);border-radius:16px;padding:10px 14px;white-space:pre-wrap">'+(m.img?'<img src="'+m.img+'" alt="Foto del lugar" style="width:100%;max-width:220px;border-radius:12px;display:block;margin-bottom:6px">':'')+esc(m.t)+'</div>'});
   h+='</div>';
   if(botPend)h+='<div class="msg info">¿Quieres que le mande esta pregunta a Ángel y Lázaro? <button class="link" data-botsend="1" type="button">Sí, enviar</button><button class="link" data-botno="1" type="button">No</button></div>';
   if(botFotoPend)h+='<div class="msg info">¿Enviar tu foto a Ángel y Lázaro? <button class="link" data-botfoto="1" type="button">Sí, enviar</button><button class="link" data-botfoto="0" type="button">No</button></div>';
-  if(botStep==='luz')h+='<div class="chips" style="margin:6px 0">'+Object.keys(LUZ).map(function(k){return '<button class="chip" type="button" data-botstep="luz:'+k+'" style="cursor:pointer;font:inherit">'+(k==='sol'?'☀ ':k==='media'?'⛅ ':'🌑 ')+LUZ[k][0]+'</button>'}).join('')+'</div>';
+  if(botStep==='sit')h+='<div class="chips" style="margin:6px 0">'+SITQ.map(function(q,i){return '<button class="chip" type="button" data-botsit="'+i+'" style="cursor:pointer;font:inherit">'+esc(q)+'</button>'}).join('')+'</div>';
+  else if(botStep==='luz')h+='<div class="chips" style="margin:6px 0">'+Object.keys(LUZ).map(function(k){return '<button class="chip" type="button" data-botstep="luz:'+k+'" style="cursor:pointer;font:inherit">'+(k==='sol'?'☀ ':k==='media'?'⛅ ':'🌑 ')+LUZ[k][0]+'</button>'}).join('')+'</div>';
   else if(botStep==='lugar')h+='<div class="chips" style="margin:6px 0">'+Object.keys(LUGAR).map(function(k){return '<button class="chip" type="button" data-botstep="lugar:'+k+'" style="cursor:pointer;font:inherit">'+LUGAR[k]+'</button>'}).join('')+'</div>';
-  if(botFoto)h+='<div class="chips" style="margin:6px 0"><button class="chip" type="button" data-edop="1" style="cursor:pointer;font:inherit;background:#2e9d52;color:#fff;font-weight:800">🎨 Diseñar sobre mi foto</button></div>';
-  h+='<div class="chips" style="margin:6px 0"><label class="chip" style="cursor:pointer;font:inherit">📷 Foto del lugar<input id="botPh" type="file" accept="image/*" style="display:none"></label></div>';
+  h+='<div class="chips" style="margin:6px 0"><label class="chip" style="cursor:pointer;font:inherit;background:#2e9d52;color:#fff;font-weight:800">🌿 Mandar foto de una planta<input id="botId" type="file" accept="image/*" style="display:none"></label></div>';
   h+='<div class="chips" style="margin:6px 0">'+BOTQ.map(function(q,i){return '<button class="chip" type="button" data-botq="'+i+'" style="cursor:pointer;font:inherit">'+esc(q)+'</button>'}).join('')+'</div>';
   h+='<form id="botForm" style="display:flex;gap:8px"><input id="botIn" type="text" maxlength="200" autocomplete="off" placeholder="Escribe tu pregunta…" style="flex:1;min-width:0;min-height:48px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:14px;padding:0 14px;font:inherit"><button class="btn pri" type="submit" style="width:auto;flex:none;padding:0 16px">Enviar</button></form>';
   return '<section class="prog"><h2>Asistente</h2>'+h+'<small>Responde con tus datos de trabajo. Si no sabe, puede enviar tu pregunta a Ángel y Lázaro.</small></section>';
